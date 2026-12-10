@@ -1,0 +1,21 @@
+{
+  "name": "arabic-pdf-kit",
+  "version": "0.1.0",
+  "description": "Arabic invoices, quotes, receipts and certificates as PDF in a few lines of PHP, with correct letters and direction, amounts in words and ZATCA QR codes.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "malik7mb7",
+  "homepage": "https://github.com/malik7mb7/arabic-pdf-kit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/malik7mb7/arabic-pdf-kit.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "readme:check": "node scripts/readme-check.mjs README.md"
+  }
+}

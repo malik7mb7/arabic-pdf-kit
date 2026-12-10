@@ -1,0 +1,16 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.gif binary
+*.pdf binary
+*.ttf binary
+
+# Not needed by people who install the package with Composer.
+/.github export-ignore
+/docs export-ignore
+/tests export-ignore
+/scripts export-ignore
+/package.json export-ignore
