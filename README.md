@@ -22,8 +22,11 @@ dompdf does not shape Arabic. Letters come out disconnected and in reverse order
 
 ## Quick start
 
+The package is not on Packagist yet, so install it from GitHub:
+
 ```bash
-composer require malik7mb7/arabic-pdf-kit
+composer config repositories.arabic-pdf-kit vcs https://github.com/malik7mb7/arabic-pdf-kit
+composer require malik7mb7/arabic-pdf-kit:^0.1
 ```
 
 Save this as `invoice.php` next to your `vendor` folder:
