@@ -20,6 +20,8 @@ dompdf does not shape Arabic. Letters come out disconnected and in reverse order
 - Composer
 - A writable folder for temporary files (see the `tempDir` option)
 
+Version 0.1.1 (Git tag `v0.1.1`). CI runs the tests on Ubuntu with PHP 8.1 to 8.4 and on Windows with PHP 8.1 and 8.3. macOS is not tested.
+
 ## Quick start
 
 The package is not on Packagist yet, so install it from GitHub:
@@ -451,7 +453,7 @@ php examples/build.php
 
 ## Credits
 
-The amount in words, Hijri date and Arabic digit code comes from arabic-kit, by the same author.
+The amount in words, Hijri date and Arabic digit code comes from [arabic-kit](https://github.com/malik7mb7/arabic-kit) v0.1.2, by the same author. The copy is in [src/ArabicKit](src/ArabicKit/README.md).
 
 ## License
 

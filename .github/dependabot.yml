@@ -8,3 +8,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # All malik7mb7 repositories use the same major versions (actions/checkout@v5, actions/setup-node@v5).
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Copied from arabic-kit v0.1.0 (php/src/Text.php, MIT, by malik7mb7).
-// arabic-kit is not published yet; when it is, this copy will be replaced by a Composer dependency.
-
 namespace ArabicPdfKit\ArabicKit;
 
 /** Arabic text helpers: clean, normalize, compare and convert digits. */
@@ -12,7 +9,17 @@ final class Text
 {
     private const DIACRITICS = '/[\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06DC}\x{06DF}-\x{06E8}\x{06EA}-\x{06ED}]/u';
     private const PRESENTATION_FORMS = '/[\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]+/u';
-    private const SPACES = '/[\s\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+/u';
+    /**
+     * Whitespace: exactly the characters of JavaScript's \s (PCRE's \s with /u is a different set).
+     * @internal For use inside a PCRE character class.
+     */
+    public const SPACE_CHARS = '\t\n\x{000B}\f\r \x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}';
+    /**
+     * Invisible direction marks that Arabic apps put around numbers (ALM, LRM, RLM, embeddings, overrides, isolates).
+     * @internal For use inside a PCRE character class.
+     */
+    public const BIDI_MARKS = '\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}';
+    private const SPACES = '/[' . self::SPACE_CHARS . ']+/u';
     private const ARABIC_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     private const PERSIAN = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
@@ -110,6 +117,7 @@ final class Text
         if ($primary !== 0) {
             return $primary < 0 ? -1 : 1;
         }
-        return $a <=> $b;
+        // Tie-break by code points (strcmp on UTF-8), like JavaScript. Not <=>, which compares "01" and "1" as numbers.
+        return strcmp($a, $b) <=> 0;
     }
 }

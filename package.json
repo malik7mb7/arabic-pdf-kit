@@ -1,6 +1,6 @@
 {
   "name": "arabic-pdf-kit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Arabic invoices, quotes, receipts and certificates as PDF in a few lines of PHP, with correct letters and direction, amounts in words and ZATCA QR codes.",
   "type": "module",
   "private": true,

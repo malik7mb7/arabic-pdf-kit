@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Copied from arabic-kit v0.1.0 (php/src/Hijri.php, MIT, by malik7mb7).
-// arabic-kit is not published yet; when it is, this copy will be replaced by a Composer dependency.
-
 namespace ArabicPdfKit\ArabicKit;
 
 /** Gregorian to Hijri dates (Umm al-Qura calendar, from ICU through the intl extension). */
@@ -46,13 +43,21 @@ final class Hijri
     public static function toHijri(string|int|\DateTimeInterface $date, array $options = []): array
     {
         [$d, $tz] = self::toMoment($date, $options['timeZone'] ?? null);
-        // IntlDateFormatter reads a DateTime in its own time zone, so move it to the one asked for.
-        $d = \DateTimeImmutable::createFromInterface($d)->setTimezone(new \DateTimeZone($tz));
+        try {
+            $zone = new \DateTimeZone($tz);
+        } catch (\Exception $e) {
+            throw new \ValueError("Invalid time zone: $tz");
+        }
+        // Find the calendar day in that time zone with PHP's own time-zone data, then give ICU that day at
+        // midnight UTC. ICU does not know every PHP zone name (offsets such as "+03:00", abbreviations).
+        $local = \DateTimeImmutable::createFromInterface($d)->setTimezone($zone);
+        $d = (new \DateTimeImmutable('1970-01-01 00:00:00', new \DateTimeZone('UTC')))
+            ->setDate((int) $local->format('Y'), (int) $local->format('n'), (int) $local->format('j'));
         $f = new \IntlDateFormatter(
             'en@calendar=islamic-umalqura;numbers=latn',
             \IntlDateFormatter::NONE,
             \IntlDateFormatter::NONE,
-            $tz,
+            'UTC',
             \IntlDateFormatter::TRADITIONAL,
             'y-M-d'
         );

@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Copied from arabic-kit v0.1.0 (php/src/Words.php, MIT, by malik7mb7).
-// arabic-kit is not published yet; when it is, this copy will be replaced by a Composer dependency.
-
 namespace ArabicPdfKit\ArabicKit;
 
 /** Numbers and money amounts in Arabic words (tafqeet). Same rules as js/words.js. */
@@ -31,6 +28,12 @@ final class Words
         2 => ['singular' => 'مليون', 'dual' => 'مليونان', 'plural' => 'ملايين', 'accusative' => 'مليوناً'],
         3 => ['singular' => 'مليار', 'dual' => 'ملياران', 'plural' => 'مليارات', 'accusative' => 'ملياراً'],
     ];
+    // Invisible direction marks that apps put around and inside a number written as text.
+    private const MARKS = '/[' . Text::BIDI_MARKS . ']/u';
+    private const EDGE_SPACES = '/^[' . Text::SPACE_CHARS . ']+|[' . Text::SPACE_CHARS . ']+$/u';
+    // Thousands separators: , and ٬ and spaces. They are accepted only between groups of three digits.
+    private const GROUP = '[,٬' . Text::SPACE_CHARS . ']';
+    private const NOUN_FORMS = ['singular', 'dual', 'plural', 'accusative'];
     private const CONSTRUCT = [
         'مائتان' => 'مائتا', 'مئتان' => 'مئتا',
         'ألفان' => 'ألفا', 'مليونان' => 'مليونا', 'ملياران' => 'مليارا',
@@ -81,6 +84,10 @@ final class Words
             return $scale['dual'];
         }
         $r = $count % 100;
+        // 101 000 -> مائة ألف وألف, 102 000 -> مائة ألف وألفان (formal style, not «مائة وواحد ألف»).
+        if ($r === 1 || $r === 2) {
+            return self::scalePhrase($count - $r, $scale, $hundred) . ' و' . ($r === 1 ? $scale['singular'] : $scale['dual']);
+        }
         $words = self::below1000($count, 'm', $hundred);
         if ($r >= 3 && $r <= 10) {
             return $words . ' ' . $scale['plural'];
@@ -104,10 +111,31 @@ final class Words
         return isset(self::CONSTRUCT[$last]) ? $head . self::CONSTRUCT[$last] : $words;
     }
 
+    /**
+     * A number written as text, with Latin digits and without thousands separators.
+     * "1,250.5" -> "1250.5", "١٬٢٥٠٫٥" -> "1250.5". A separator anywhere else is an error,
+     * so a decimal comma ("1,5") is never read as a thousands separator (15).
+     */
+    private static function plainNumberText(string $text, string $error): string
+    {
+        $s = (string) preg_replace(self::EDGE_SPACES, '', (string) preg_replace(self::MARKS, '', Text::toLatinDigits($text)));
+        $s = str_replace('٫', '.', $s);
+        $dot = strpos($s, '.');
+        $whole = $dot === false ? $s : substr($s, 0, $dot);
+        $rest = $dot === false ? '' : substr($s, $dot);
+        if (!preg_match('/' . self::GROUP . '/u', $whole)) {
+            return $whole . $rest;
+        }
+        if (!preg_match('/^-?\d{1,3}(?:' . self::GROUP . '\d{3})+$/u', $whole)) {
+            throw new \TypeError("$error: $text");
+        }
+        return preg_replace('/' . self::GROUP . '/u', '', $whole) . $rest;
+    }
+
     private static function checkInteger(mixed $n): int
     {
         if (is_string($n)) {
-            $s = preg_replace('/[,\s٬]/u', '', Text::toLatinDigits($n));
+            $s = self::plainNumberText($n, 'Not a whole number');
             if (!preg_match('/^\d+$/', $s)) {
                 throw new \TypeError("Not a whole number: $n");
             }
@@ -196,6 +224,22 @@ final class Words
         return self::construct($words) . ' ' . $noun['singular'];
     }
 
+    /** A custom currency noun needs every form as text, and gender "m" or "f". */
+    private static function checkNoun(mixed $noun, string $name): void
+    {
+        if (!is_array($noun)) {
+            throw new \TypeError("$name must be an array");
+        }
+        foreach (self::NOUN_FORMS as $form) {
+            if (!isset($noun[$form]) || !is_string($noun[$form]) || $noun[$form] === '') {
+                throw new \TypeError("$name.$form must be a non-empty string");
+            }
+        }
+        if (($noun['gender'] ?? null) !== 'm' && ($noun['gender'] ?? null) !== 'f') {
+            throw new \TypeError("$name.gender must be \"m\" or \"f\"");
+        }
+    }
+
     /** @return array<string, mixed> */
     private static function resolveCurrency(string|array $currency): array
     {
@@ -214,6 +258,10 @@ final class Words
             }
             if ($c['decimals'] > 0 && !isset($c['subunit'])) {
                 throw new \TypeError('A currency with decimals needs a subunit');
+            }
+            self::checkNoun($c['unit'], 'unit');
+            if ($c['decimals'] > 0) {
+                self::checkNoun($c['subunit'], 'subunit');
             }
             return $c;
         }
@@ -242,7 +290,15 @@ final class Words
         if (abs($amount) > self::MAX_NUMBER) {
             throw new \ValueError('Amount must be from 0 to ' . self::MAX_NUMBER . ": $amount");
         }
-        $s = var_export($amount, true);
+        // var_export follows serialize_precision; -1 gives the shortest exact form on every server.
+        $old = ini_set('serialize_precision', '-1');
+        try {
+            $s = var_export($amount, true);
+        } finally {
+            if ($old !== false) {
+                ini_set('serialize_precision', $old);
+            }
+        }
         return stripos($s, 'e') !== false ? sprintf('%.20F', $amount) : $s;
     }
 
@@ -258,7 +314,7 @@ final class Words
         } elseif (is_int($amount)) {
             $s = (string) $amount;
         } else {
-            $s = str_replace('٫', '.', preg_replace('/[,\s٬]/u', '', Text::toLatinDigits($amount)));
+            $s = self::plainNumberText($amount, 'Not an amount');
         }
         if (!preg_match('/^(-?)(\d+)(?:\.(\d*))?$/', $s, $m)) {
             throw new \TypeError("Not an amount: $amount");

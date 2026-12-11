@@ -12,7 +12,7 @@ For security problems, do not open a public issue. Follow [SECURITY.md](SECURITY
 
 1. Fork the repository and create a branch from `main`.
 2. Install PHP 8.1 or newer with the `gd`, `intl` and `mbstring` extensions, and Composer. Node.js 22 or newer is only needed for the README check.
-   Then run `composer install`.
+   Then run `composer install`. Clone the repository to run the tests: the Composer package does not include them.
 3. Make your change. Keep it small and on one topic.
 4. Run the checks:
 

@@ -642,6 +642,50 @@ test('input: very long text is refused quickly instead of exhausting memory or t
     same('%PDF-', substr(sample('invoice', ['items' => $items, 'notes' => mb_substr(str_repeat('ملاحظة ', 800), 0, 5000)]), 0, 5));
 });
 
+test('pdf: page-number and date placeholders in user text are printed as typed', function () {
+    $tokens = 'a {nb} b {nbpg} c {PAGENO} d {DATE Y} e {colsum}';
+    $pdf = sample('invoice', [
+        'number' => 'INV-{nb}',
+        'seller' => ['name' => 'Seller {nbpg} Co'],
+        'notes' => $tokens,
+        'items' => [['description' => 'بند {nb} سطر {PAGENO}', 'quantity' => 1, 'price' => '1.000']],
+    ], ['footer' => 'footer ' . $tokens, 'lang' => 'en']);
+    $text = rawText($pdf);
+    has('INV-{nb}', $text);
+    has('Seller {nbpg} Co', $text);
+    has($tokens, $text);
+    has('footer ' . $tokens, $text);
+    // In Arabic text the braces are mirrored when read back, so check the words.
+    $arabic = logical(rawText(sample('invoice', ['notes' => 'ملاحظة {PAGENO} و{nb}'])));
+    has('PAGENO', $arabic);
+    has('nb', $arabic);
+    // The real page footer still counts pages.
+    has('1 / 1', $text);
+});
+
+test('arabic-kit copy: every file is arabic-kit v0.1.2 except the namespace line', function () {
+    // sha256 of php/src/<name>.php at tag v0.1.2 of https://github.com/malik7mb7/arabic-kit
+    $upstream = [
+        'Text' => '5946900e94d02faaccde2905b8d1df7d05bcf5d2131b2759f7d6d2a74e167067',
+        'Words' => 'dda3d0167b0826449206936d513dc121dc084029fd340c9b6103152dd5ac4c7d',
+        'Currencies' => 'd4f33df21aa9b14305cefb62d368e0a54b369a79d2d5ddbf8ecb6b1ccbd86c19',
+        'Hijri' => '082224d6fe49c7af448537ec32d02d21ccc6b5fa33024e13c3f13c088327b380',
+    ];
+    $files = array_map(static fn (string $f): string => basename($f, '.php'), glob(__DIR__ . '/../src/ArabicKit/*.php'));
+    sort($files);
+    $names = array_keys($upstream);
+    sort($names);
+    same($names, $files, 'vendored files');
+    foreach ($upstream as $name => $hash) {
+        // A checkout with Windows line endings or a byte order mark is not an edit.
+        $text = str_replace("\r\n", "\n", (string) file_get_contents(__DIR__ . "/../src/ArabicKit/$name.php"));
+        $text = str_starts_with($text, "\u{FEFF}") ? substr($text, 3) : $text;
+        same(1, substr_count($text, "namespace ArabicPdfKit\\ArabicKit;\n"), "$name.php namespace line");
+        same($hash, hash('sha256', str_replace("namespace ArabicPdfKit\\ArabicKit;\n", "namespace ArabicKit;\n", $text)), "$name.php");
+    }
+    has('v0.1.2', (string) file_get_contents(__DIR__ . '/../src/ArabicKit/README.md'));
+});
+
 // ---- Run ----
 
 $pass = $fail = $skipped = 0;

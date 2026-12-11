@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Copied from arabic-kit v0.1.0 (php/src/Currencies.php, MIT, by malik7mb7).
-// arabic-kit is not published yet; when it is, this copy will be replaced by a Composer dependency.
-
 namespace ArabicPdfKit\ArabicKit;
 
 /** Currencies of Jordan, the Levant and the Gulf, plus the US dollar. Same data as js/currencies.js. */

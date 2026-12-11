@@ -16,6 +16,13 @@ final class Html
 
     private const LTR_RUN ='/[-+#]?[A-Za-z0-9](?:[A-Za-z0-9 .,:\/\-+#@_&%]*[A-Za-z0-9%])?/';
 
+    /**
+     * mPDF replaces {nb}, {nbpg}, {PAGENO}, {DATE ...} and {colsum} anywhere in the document, also in
+     * user text. Every "{" of user text is drawn in its own span, which mPDF leaves alone. Until then
+     * it is held as this byte, which never occurs in valid UTF-8.
+     */
+    private const BRACE = "\xFF";
+
     /** Escape user text for HTML, keep Latin runs left-to-right, and turn new lines into <br>. */
     public static function e(string|int|float|null $text): string
     {
@@ -23,7 +30,7 @@ final class Html
         if (!mb_check_encoding($text, 'UTF-8')) {
             throw new \InvalidArgumentException('Text must be valid UTF-8');
         }
-        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $text = str_replace(["\r\n", "\r", '{'], ["\n", "\n", self::BRACE], $text);
         // Text with no right-to-left letter is left-to-right as a whole, so its punctuation stays in
         // place: in an Arabic document a closing "!" or quote would otherwise move to its start.
         if (!preg_match(self::RTL_LETTER, $text) && preg_match('/[A-Za-z]/', $text)) {
@@ -52,9 +59,12 @@ final class Html
         // The bundled font has no Arabic decimal or thousands separator, so those two characters are
         // drawn with DejaVu, which ships with mPDF.
         return str_replace(
-            ['٫', '٬'],
-            ['<span style="font-family: dejavusanscondensed">٫</span>', '<span style="font-family: dejavusanscondensed">٬</span>'],
-            htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+            ['٫', '٬', self::BRACE],
+            ['<span style="font-family: dejavusanscondensed">٫</span>', '<span style="font-family: dejavusanscondensed">٬</span>', '<span>{</span>'],
+            implode(self::BRACE, array_map(
+                static fn (string $part): string => htmlspecialchars($part, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                explode(self::BRACE, $s)
+            ))
         );
     }
 }
