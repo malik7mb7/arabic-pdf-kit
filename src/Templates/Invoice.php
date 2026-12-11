@@ -14,6 +14,9 @@ use ArabicPdfKit\Zatca;
 /** Invoice and quotation: line items, tax per line, totals, amount in words and an optional QR code. */
 class Invoice extends Template
 {
+    /** Most characters in all item descriptions and units together, so a full invoice fits PHP's default 128 MB. */
+    public const MAX_ITEMS_TEXT = 50_000;
+
     /** @var array{code: string, name: string, decimals: int, words: string|array<string, mixed>} */
     protected array $currency;
     /** @var list<array{description: string, unit: string, qty: int, price: int, gross: int, discount: int, net: int, rate: int, tax: int}> */
@@ -111,15 +114,22 @@ class Invoice extends Template
         $d = $this->currency['decimals'];
         $defaultRate = Money::rate($this->data['taxRate'] ?? 0);
         $t = ['gross' => 0, 'discount' => 0, 'net' => 0, 'tax' => 0, 'total' => 0, 'byRate' => []];
+        $chars = 0;
         foreach ($items as $i => $item) {
             $n = $i + 1;
             if (!is_array($item)) {
                 throw new \InvalidArgumentException("items[$n] must be an array");
             }
             Input::keys($item, ['description', 'quantity', 'price', 'discount', 'taxRate', 'unit'], "items[$n]");
-            $desc = Input::text($item['description'] ?? null, "items[$n].description");
+            $desc = Input::text($item['description'] ?? null, "items[$n].description", 1000);
             if ($desc === '') {
                 throw new \InvalidArgumentException("items[$n].description is required");
+            }
+            $unit = Input::text($item['unit'] ?? null, "items[$n].unit", 100);
+            // Memory grows with the text of the whole table: about 112 MB for 1,000 lines of 50 characters.
+            $chars += mb_strlen($desc) + mb_strlen($unit);
+            if ($chars > self::MAX_ITEMS_TEXT) {
+                throw new \InvalidArgumentException('The item descriptions and units together can have at most ' . number_format(self::MAX_ITEMS_TEXT) . ' characters');
             }
             $qty = Money::quantity($item['quantity'] ?? 1, "items[$n].quantity");
             $price = Money::toMinor($item['price'] ?? throw new \InvalidArgumentException("items[$n].price is required"), $d, "items[$n].price");
@@ -139,7 +149,7 @@ class Invoice extends Template
             $tax = Money::tax($net, $rate);
             $this->lines[] = [
                 'description' => $desc,
-                'unit' => Input::text($item['unit'] ?? null, "items[$n].unit"),
+                'unit' => $unit,
                 'qty' => $qty, 'price' => $price, 'gross' => $gross, 'discount' => $discount,
                 'net' => $net, 'rate' => $rate, 'tax' => $tax,
             ];
@@ -154,7 +164,7 @@ class Invoice extends Template
         ksort($t['byRate']);
         $t['total'] = $t['net'] + $t['tax'];
         // The largest amount that can be written in words.
-        if (max($t['gross'], $t['total']) >= (Money::MAX_AMOUNT + 1) * 10 ** $d) {
+        if (max($t['gross'], $t['total']) > Money::MAX_AMOUNT * 10 ** $d) {
             throw new \InvalidArgumentException('The invoice total is too large');
         }
         $this->totals = $t;

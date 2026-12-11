@@ -88,7 +88,7 @@ echo $pdf;
 | `buyer` | no | A [party](#parties). |
 | `dueDate` | no | Due date. |
 | `taxRate` | no | Tax percentage for all items. Default 0. |
-| `notes`, `terms` | no | Free text. New lines are kept. |
+| `notes`, `terms` | no | Free text, up to 5,000 characters each. New lines are kept. |
 
 The heading is "فاتورة ضريبية" (tax invoice) when the tax total is above zero, and "فاتورة" (invoice) when it is not.
 
@@ -96,14 +96,16 @@ The heading is "فاتورة ضريبية" (tax invoice) when the tax total is a
 
 | Field | Required | What it is |
 |---|---|---|
-| `description` | yes | Line text. |
+| `description` | yes | Line text, up to 1,000 characters. |
 | `price` | yes | Unit price before tax. Not negative. |
 | `quantity` | no | Above zero, up to 1,000,000, up to 3 decimals. Default 1. |
-| `unit` | no | Text after the quantity, such as `ساعة`. |
+| `unit` | no | Text after the quantity, such as `ساعة`. Up to 100 characters. |
 | `discount` | no | An amount (not a percentage) taken off the line, from 0 to the line amount. |
 | `taxRate` | no | Percentage from 0 to 100, up to 2 decimals. Replaces the invoice `taxRate` for this line. |
 
 Tax is computed and rounded on each line, then added up. Rounding is half away from zero.
+
+All item descriptions and units together can have at most 50,000 characters. A full table of 1,000 lines then fits in PHP's default `memory_limit` of 128 MB.
 
 #### Parties
 
@@ -147,7 +149,7 @@ file_put_contents('quote.pdf', $pdf);
 | `amount` | yes | The sum received. Above zero. |
 | `issuer` | yes | A [party](#parties). |
 | `receivedFrom` | yes | Name of the payer. |
-| `for` | no | What the payment is for. |
+| `for` | no | What the payment is for. Up to 1,000 characters. |
 | `method` | no | `cash`, `cheque`, `transfer` or `card` (translated), or any other text (printed as given). |
 | `chequeNumber`, `bank` | no | Printed when present. |
 | `receivedBy` | no | Name under the receiver's signature line. |
@@ -218,8 +220,8 @@ file_put_contents('certificate.pdf', $pdf);
 | `qr` | text, up to 2000 bytes | none | Adds a QR code with this text. No line breaks, tabs, repeated spaces or outer spaces. |
 | `zatca` | `true`, `false` | `false` | Adds the [ZATCA QR](#zatca-qr). Invoices only. Cannot be used with `qr`. |
 | `hijri` | `true`, `false` | `false` | Adds the Hijri date under `date`. |
-| `title` | text | by document type | Replaces the heading. On a certificate, the `title` data field wins. |
-| `footer` | text | none | Footer text next to the page number. Certificates have no footer. [`fromHtml()`](#your-own-html) prints the text without a page number. |
+| `title` | text, up to 500 characters | by document type | Replaces the heading. On a certificate, the `title` data field wins. |
+| `footer` | text, up to 2,000 characters | none | Footer text next to the page number. Certificates have no footer. [`fromHtml()`](#your-own-html) prints the text without a page number. |
 | `format` | `A4`, `A5`, `Letter` | `A4` | Paper size. |
 | `timeZone` | an IANA name or a `DateTimeZone` | PHP default time zone | Time zone used to read and print dates. |
 | `dateFormat` | a PHP date format | `d/m/Y` | How dates are printed. |
@@ -255,6 +257,8 @@ try {
 ```text
 Unknown field in items[1]: qty. Known fields: description, quantity, price, discount, taxRate, unit
 ```
+
+Any other text field can have up to 500 characters. Longer text is an error rather than a slow render: mPDF needs more time and memory than the text grows, and running out of memory stops PHP with an error that cannot be caught.
 
 Missing fields, values of the wrong type and impossible dates also throw `InvalidArgumentException`. A `tempDir` that cannot be used throws `RuntimeException`.
 

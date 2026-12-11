@@ -32,6 +32,8 @@ final class Renderer
         ini_set('pcre.backtrack_limit', (string) max($limit, strlen($html) * 2));
         try {
             $mpdf->WriteHTML($html);
+            // mPDF copies the <title> tag into the PDF metadata as it is, so "&amp;" would stay "&amp;".
+            $mpdf->SetTitle(html_entity_decode((string) $mpdf->title, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             $pages = $mpdf->page;
             return $mpdf->Output('', 'S');
         } finally {

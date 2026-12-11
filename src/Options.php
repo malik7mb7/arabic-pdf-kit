@@ -102,6 +102,9 @@ final class Options
         if ($title !== null && (!is_string($title) || trim($title) === '')) {
             throw new \InvalidArgumentException('title must be a non-empty string');
         }
+        if ($title !== null) {
+            Input::text($title, 'title');
+        }
         $this->title = $title;
         $this->format = self::oneOf($o, 'format', ['A4', 'A5', 'Letter'], 'A4');
 
@@ -122,6 +125,10 @@ final class Options
         $footer = $o['footer'] ?? null;
         if ($footer !== null && !is_string($footer)) {
             throw new \InvalidArgumentException('footer must be a string');
+        }
+        if ($footer !== null) {
+            // The footer is drawn on every page.
+            Input::text($footer, 'footer', 2000);
         }
         $this->footer = $footer;
     }

@@ -581,6 +581,67 @@ test('renderer: long documents are not stopped by the PCRE limit', function () {
     }
 });
 
+// ---- Second review ----
+
+test('money: limits apply to the whole value, not only the part before the point', function () {
+    throws(fn () => Money::rate('100.5'), 'too large');
+    same(10000, Money::rate('100'));
+    throws(fn () => Money::quantity('1000000.5'), 'too large');
+    same(1_000_000_000, Money::quantity('1000000'));
+    throws(fn () => Money::toMinor('999999999999.99', 2), 'too large');
+    same(99_999_999_999_900, Money::toMinor('999999999999', 2));
+    throws(fn () => ArabicPdf::totals(['currency' => 'SAR', 'items' => [['description' => 'x', 'price' => '1', 'taxRate' => '100.01']]]), 'too large');
+});
+
+test('dates: a local time skipped by a clock change is an error, as the README says', function () use ($samples) {
+    $d = $samples['invoice']['data'];
+    throws(fn () => ArabicPdf::html('invoice', ['date' => '2026-03-29 02:30'] + $d, ['timeZone' => 'Europe/Berlin']), 'no such time');
+    throws(fn () => ArabicPdf::html('invoice', ['date' => '2026-03-29T02:30:15'] + $d, ['timeZone' => 'Europe/Berlin']), 'no such time');
+    // The hour before and after the change, a time with an offset, and a plain date all still work.
+    foreach (['2026-03-29 01:59', '2026-03-29 03:00', '2026-03-29T02:30:00+01:00', '2026-03-29', '2026-10-25 02:30'] as $date) {
+        has('<html', ArabicPdf::html('invoice', ['date' => $date] + $d, ['timeZone' => 'Europe/Berlin']));
+    }
+});
+
+test('pdf: the document title in the metadata is plain text, not HTML entities', function () use ($tmp) {
+    $pdf = sample('invoice', ['number' => 'A&B <1> "x"']);
+    same('فاتورة ضريبية A&B <1> "x"', (new \Smalot\PdfParser\Parser())->parseContent($pdf)->getDetails()['Title']);
+    $own = ArabicPdf::fromHtml('<html><head><title>R&amp;D</title></head><body>x</body></html>', ['tempDir' => $tmp]);
+    same('R&D', (new \Smalot\PdfParser\Parser())->parseContent($own)->getDetails()['Title']);
+});
+
+test('html: Latin-only text keeps its closing punctuation at the end in an Arabic document', function () {
+    same('<span dir="ltr">Q&amp;A session!</span>', Html::e('Q&A session!'));
+    same('<span dir="ltr">a<br>b</span>', Html::e("a\nb"));
+    // Mixed text still gets one span per Latin run; Arabic digits alone get none.
+    has('<span dir="ltr">INV-1024</span>', Html::e('سطر INV-1024'));
+    lacks('dir="ltr"', Html::e('١٬٢٣٤'));
+    $runs = [];
+    foreach (placed(sample('invoice', ['items' => [['description' => 'Q&A session!', 'price' => '1'], ['description' => 'size "XL"', 'price' => '1']]])) as $p) {
+        $runs[] = $p['text'];
+    }
+    $all = implode("\n", $runs);
+    has('Q&A session!', $all);
+    has('size "XL"', $all);
+});
+
+test('input: very long text is refused quickly instead of exhausting memory or time', function () use ($samples) {
+    $d = $samples['invoice']['data'];
+    $item = ['description' => 'x', 'price' => '1'];
+    $start = microtime(true);
+    throws(fn () => ArabicPdf::html('invoice', ['notes' => str_repeat('ملاحظة ', 1000)] + $d), '"notes" can have at most 5000 characters');
+    throws(fn () => ArabicPdf::html('invoice', ['items' => [['description' => str_repeat('ب', 1001)] + $item]] + $d), 'items[1].description can have at most 1000');
+    throws(fn () => ArabicPdf::html('invoice', ['items' => array_fill(0, 1000, ['description' => str_repeat('ب', 51)] + $item)] + $d), 'at most 50,000 characters');
+    throws(fn () => ArabicPdf::html('invoice', ['seller' => ['name' => str_repeat('ب', 501)]] + $d), '"seller.name" can have at most 500');
+    throws(fn () => ArabicPdf::html('invoice', $d, ['footer' => str_repeat('x', 2001)]), 'footer can have at most 2000');
+    throws(fn () => ArabicPdf::html('invoice', $d, ['title' => str_repeat('x', 501)]), 'title can have at most 500');
+    throws(fn () => ArabicPdf::html('receipt', ['for' => str_repeat('x', 1001)] + $samples['receipt']['data']), '"for" can have at most 1000');
+    same(true, microtime(true) - $start < 5, 'refused quickly');
+    // The largest notes and a full table of 1,000 lines still render.
+    $items = array_fill(0, 1000, ['description' => str_repeat('ب', 50)] + $item);
+    same('%PDF-', substr(sample('invoice', ['items' => $items, 'notes' => mb_substr(str_repeat('ملاحظة ', 800), 0, 5000)]), 0, 5));
+});
+
 // ---- Run ----
 
 $pass = $fail = $skipped = 0;

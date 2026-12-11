@@ -173,6 +173,10 @@ final class Money
             throw new \InvalidArgumentException("$field \"$value\" is too large");
         }
         $n = (int) $whole * (10 ** $scale) + (int) str_pad($frac, $scale, '0');
+        // The limit is on the whole value: a rate of "100.5" or a quantity of "1000000.5" is above it.
+        if ($n > $maxWhole * (10 ** $scale)) {
+            throw new \InvalidArgumentException("$field \"$value\" is too large");
+        }
         return $m[1] === '-' ? -$n : $n;
     }
 

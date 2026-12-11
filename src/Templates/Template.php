@@ -14,6 +14,9 @@ use ArabicPdfKit\Options;
 /** Shared parts of every document: styles, dates, parties, logo, QR code and footer. */
 abstract class Template
 {
+    /** Fields that may be longer than Input::MAX_TEXT characters. */
+    protected const LONG_TEXT = ['notes' => 5000, 'terms' => 5000, 'for' => 1000];
+
     /** @param array<string, mixed> $data */
     public function __construct(protected array $data, protected Options $o)
     {
@@ -152,7 +155,7 @@ abstract class Template
 
     protected function str(string $key, bool $required = false, ?array $from = null): string
     {
-        $v = Input::text(($from ?? $this->data)[$key] ?? null, "\"$key\"");
+        $v = Input::text(($from ?? $this->data)[$key] ?? null, "\"$key\"", $from === null ? (self::LONG_TEXT[$key] ?? Input::MAX_TEXT) : Input::MAX_TEXT);
         if ($v === '' && $required) {
             throw new \InvalidArgumentException("\"$key\" is required");
         }
@@ -218,7 +221,14 @@ abstract class Template
         if (!checkdate($m, $d, $y)) {
             throw new \InvalidArgumentException("\"$key\": no such date \"$v\"");
         }
-        return new \DateTimeImmutable($v, $this->o->timeZone);
+        $date = new \DateTimeImmutable($v, $this->o->timeZone);
+        // A local time skipped by a clock change (02:30 on a spring-forward night) does not exist.
+        // PHP moves it an hour on without a word, so compare it with what was written.
+        if (preg_match('/^.{10}[T ](\d\d:\d\d)(:\d\d)?(?:\.\d+)?$/', $v, $t)
+            && $date->format('Y-m-d H:i:s') !== substr($v, 0, 10) . ' ' . $t[1] . ($t[2] ?? ':00')) {
+            throw new \InvalidArgumentException("\"$key\": no such time \"$v\" in {$this->o->timeZone->getName()}");
+        }
+        return $date;
     }
 
     protected function formatDate(\DateTimeImmutable $d): string
